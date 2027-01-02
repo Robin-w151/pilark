@@ -1,5 +1,16 @@
 # @robin-w151/pilark
 
+## 1.5.0
+
+### Minor Changes
+
+- 517fa65: Resume a closed session from the phone. **Resume**, beside **New session** in the session list, shows the closed pi sessions of a computer, the latest first, with a search by name, first prompt and folder. Tap one: pi starts in a new herdr tab in the session's folder, with its conversation and its own model, and the phone opens it. If pi has to know first whether to trust the folder, the phone asks. It needs a pi that runs in herdr. Update Pilark on the computer and restart every pi there to get it.
+  
+  When you close a session on the phone, its sheet now says if **Resume** can open it again.
+- 3a27f67: Zoom and pan images and diagrams. Open one and pinch with two fingers, or double tap, then drag to look around. Only the picture grows: the buttons keep their size and place. A tap hides them, and another one shows them again. Swipe up, or down as before, to close the picture. On a computer, double click or hold Ctrl and turn the wheel.
+  
+  A tap beside the picture no longer closes it: it hides the buttons too.
+
 ## 1.4.0
 
 ### Minor Changes
