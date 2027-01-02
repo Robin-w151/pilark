@@ -1,6 +1,6 @@
 // Checks what you read and write while the session changes: in the transcript opened steps, selected text, the message pi
 // is writing, wide and long tables, tools that run, the scroll position, sessions that come and go, and the list of closed ones; below it your text with its cursor, what
-// you attached, the commands, pi's questions and the arrow above them; over it a message's sheet, an open document, also source code and its colours, and long files, and beside the chat on a wide window, the divider between them, a window that gets narrow and wide, turned or resized, and Cite, also from a document, and the list of files, sorted and searched; and the sheets for
+// you attached, the commands, pi's questions and the arrow above them; over it an image, zoomed and swiped, a message's sheet, an open document, also source code and its colours, and long files, and beside the chat on a wide window, the divider between them, a window that gets narrow and wide, turned or resized, and Cite, also from a document, and the list of files, sorted and searched; and the sheets for
 // computers: offers, removing one, one that refuses this phone, the scan, a picture of the code, notifications, a pairing that fails; and what you say: dictation and drafts,
 // whatever happens while you talk; and voice mode, with a call that the scenarios play the other end of. In Chrome,
 // against the scripted hub (fixture.ts). It takes about three minutes.
@@ -454,6 +454,254 @@ async function news({ page, say }) {
 }
 
 const scenarios = {
+	/** An image over the whole screen: pinch, pan, tap and swipe. The page keeps its size, and the buttons their place. */
+	async viewer({ page, say }) {
+		const finger = await page.createCDPSession();
+		const touch = (type, ...at) => finger.send("Input.dispatchTouchEvent", { type, touchPoints: at.map(([x, y], id) => ({ x, y, id })) });
+		const swipe = async ([x, y], [dx, dy]) => {
+			await touch("touchStart", [x, y]);
+			for (const part of [0.3, 0.7, 1]) await touch("touchMove", [x + dx * part, y + dy * part]);
+			await touch("touchEnd");
+			await settled(page);
+		};
+		const tap = async (x, y) => (await page.touchscreen.tap(x, y), await settled(page));
+		/** Long enough that the next tap is one of its own, and that the picture has got where it goes. */
+		const pause = () => sleep(350);
+		const open = async (selector) => {
+			await page.evaluate((s) => document.querySelector(s).click(), selector);
+			await page.waitForSelector(".viewer img:not([hidden])");
+			await page.waitForFunction(() => document.querySelector(".viewer img").naturalWidth);
+		};
+		const isOpen = () => page.evaluate(() => !!document.querySelector(".viewer"));
+		const box = () =>
+			page.evaluate(() => {
+				const { left, top, width, height } = document.querySelector(".viewer img").getBoundingClientRect();
+				return { left, top, width, height };
+			});
+		const buttons = () => page.evaluate(() => [...document.querySelectorAll(".viewer-btn")].map((b) => b.checkVisibility({ visibilityProperty: true })));
+		/** The page's own zoom, and where ✕ is. */
+		const chrome = () => page.evaluate(() => [visualViewport.scale, innerWidth, ...Object.values(document.querySelector(".viewer-btn.close").getBoundingClientRect().toJSON())]);
+		/** What of the picture is at a point of the screen, from 0 to 1. */
+		const at = (b, x, y) => [(x - b.left) / b.width, (y - b.top) / b.height];
+		const near = (a, b, message, by = 0.01) => a.forEach((n, i) => assert.ok(Math.abs(n - b[i]) <= by, `${message}: ${a}, not ${b}`));
+
+		await open("#transcript .thumbs button");
+		const fitted = await box();
+		const before = await chrome();
+		const middle = fitted.top + fitted.height / 2;
+
+		// Two fingers: what is between them stays there, and only the picture grows.
+		await touch("touchStart", [100, middle], [160, middle]);
+		await touch("touchMove", [70, middle], [190, middle]);
+		await touch("touchMove", [10, middle], [250, middle]);
+		await settled(page);
+		const pinched = await box();
+		assert.ok(Math.abs(pinched.width / fitted.width - 4) < 0.05, `four times as large: ${pinched.width / fitted.width}`);
+		near(at(pinched, 130, middle), at(fitted, 130, middle), "under the fingers");
+		// One finger leaves, the other pans on, without a jump and without closing.
+		await touch("touchEnd", [10, middle]);
+		await finger.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: 290, y: middle + 40, id: 1 }] });
+		await finger.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [{ x: 290, y: middle + 40, id: 1 }] });
+		await settled(page);
+		const panned = await box();
+		near([panned.left, panned.top], [pinched.left + 40, pinched.top + 40], "panned", 1);
+		assert.deepEqual(await chrome(), before, "the page isn't zoomed");
+		assert.deepEqual(await buttons(), [true]);
+
+		// As far as its edge, and a swipe up pans too now.
+		await swipe([200, 400], [0, -300]);
+		await swipe([20, 400], [360, 0]);
+		await swipe([20, 400], [360, 0]);
+		assert.ok(await isOpen(), "a zoomed picture doesn't close");
+		assert.equal(Math.round((await box()).left), 12, "its left edge");
+
+		// A tap hides the buttons, another one brings them back, also where a button is.
+		const close = await page.evaluate(() => {
+			const { x, y, width } = document.querySelector(".viewer-btn.close").getBoundingClientRect();
+			return [x + width / 2, y + width / 2];
+		});
+		const placed = await box();
+		await tap(200, 500);
+		await pause();
+		assert.deepEqual(await buttons(), [false]);
+		await tap(...close);
+		await pause();
+		assert.deepEqual([await isOpen(), await buttons()], [true, [true]], "the tap only shows them");
+		assert.deepEqual(await box(), placed, "the picture stays");
+
+		// A double tap fits it, and another one zooms in; the buttons stay as they were.
+		await page.touchscreen.tap(200, 500);
+		await page.touchscreen.tap(200, 500);
+		await pause();
+		assert.deepEqual([await box(), await buttons()], [fitted, [true]]);
+		await page.touchscreen.tap(130, middle);
+		await page.touchscreen.tap(130, middle);
+		await pause();
+		const zoomedIn = await box();
+		assert.ok(zoomedIn.width >= fitted.width * 2 - 1);
+		near(at(zoomedIn, 130, middle), at(fitted, 130, middle), "double tap");
+
+		// Turned to landscape it keeps to its room, and a pinch back fits it.
+		await page.setViewport({ width: 844, height: 390, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+		await settled(page);
+		await touch("touchStart", [200, 200], [600, 200]);
+		await touch("touchMove", [395, 200], [405, 200]);
+		await touch("touchEnd");
+		await pause();
+		const turned = await box();
+		assert.ok(turned.top >= 64 && turned.top + turned.height <= 390, JSON.stringify(turned));
+		await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+		await settled(page);
+
+		// A short swipe goes back, one up closes it, and one down too.
+		await swipe([200, 400], [0, -50]);
+		await pause();
+		assert.deepEqual(await box(), fitted);
+		await swipe([200, 400], [5, -150]);
+		assert.equal(await isOpen(), false, "swiped up");
+		await open("#transcript .thumbs button");
+		await swipe([200, 400], [5, 150]);
+		assert.equal(await isOpen(), false, "swiped down");
+
+		// The keyboard and the wheel. Tab brings the buttons back.
+		await open("#transcript .thumbs button");
+		const press = async (key) => (await page.keyboard.press(key), await pause());
+		await press("+");
+		await press("+");
+		const larger = await box();
+		assert.ok(Math.abs(larger.width / fitted.width - 2.25) < 0.01);
+		await press("ArrowRight");
+		near([(await box()).left], [larger.left - 80], "an arrow pans", 1);
+		await tap(200, 500);
+		await pause();
+		assert.deepEqual(await buttons(), [false]);
+		await press("Tab");
+		assert.deepEqual([await buttons(), await page.evaluate(() => document.activeElement.ariaLabel)], [[true], "Close"]);
+		await press("0");
+		assert.deepEqual(await box(), fitted);
+		const wheel = (deltaY, ctrlKey) => page.evaluate((y, c) => !document.querySelector(".viewer img").dispatchEvent(new WheelEvent("wheel", { deltaY: y, ctrlKey: c, clientX: 130, clientY: 400, bubbles: true, cancelable: true })), deltaY, ctrlKey);
+		assert.ok(await wheel(-20, true), "the browser doesn't zoom the page");
+		await settled(page);
+		assert.ok((await box()).width > fitted.width * 1.2);
+		await press("Escape");
+		assert.equal(await isOpen(), false);
+
+		// With a mouse: a double click, a drag, and the wheel, which pans. Let go unseen, it holds nothing any more.
+		await open("#transcript .thumbs button");
+		await page.mouse.click(130, middle);
+		await page.mouse.click(130, middle);
+		await pause();
+		const clicked = await box();
+		assert.ok(clicked.width >= fitted.width * 2 - 1, "a double click");
+		near(at(clicked, 130, middle), at(fitted, 130, middle), "double click");
+		const mouse = (type, x, y, more) => finger.send("Input.dispatchMouseEvent", { type, x, y, button: "left", clickCount: 1, ...more });
+		await mouse("mousePressed", 200, 400, { buttons: 1 });
+		await mouse("mouseMoved", 170, 400, { buttons: 1 });
+		await settled(page);
+		near([(await box()).left], [clicked.left - 30], "dragged", 1);
+		await mouse("mouseMoved", 240, 400, { button: "none", buttons: 0 });
+		await mouse("mouseMoved", 260, 400, { button: "none", buttons: 0 });
+		await settled(page);
+		near([(await box()).left], [clicked.left - 30], "no button is down", 1);
+		await mouse("mouseReleased", 260, 400);
+		await pause();
+		await page.evaluate(() => document.querySelector(".viewer img").dispatchEvent(new WheelEvent("wheel", { deltaX: 20, bubbles: true, cancelable: true })));
+		await settled(page);
+		near([(await box()).left], [clicked.left - 50], "the wheel pans", 1);
+		// Ctrl and a click, the menu on a Mac, leaves the buttons.
+		await mouse("mousePressed", 200, 400, { buttons: 1, modifiers: 2 });
+		await mouse("mouseReleased", 200, 400, { modifiers: 2 });
+		await pause();
+		assert.deepEqual(await buttons(), [true]);
+		await press("0");
+
+		// Safari's pinch on a trackpad.
+		const prevented = await page.evaluate(
+			(y) =>
+				[["gesturestart", 1], ["gesturechange", 1.5], ["gesturechange", 2], ["gestureend", 2]].map(([type, scale]) => {
+					const e = Object.assign(new MouseEvent(type, { clientX: 130, clientY: y, bubbles: true, cancelable: true }), { scale });
+					return !document.querySelector(".viewer img").dispatchEvent(e);
+				}),
+			middle,
+		);
+		await settled(page);
+		const gestured = await box();
+		assert.deepEqual(prevented, [true, true, true, true]);
+		near([gestured.width / fitted.width, ...at(gestured, 130, middle)], [2, ...at(fitted, 130, middle)], "Safari's pinch");
+		await press("0");
+
+		// A swipe the system takes away doesn't close.
+		await touch("touchStart", [200, 400]);
+		await touch("touchMove", [200, 200]);
+		await touch("touchCancel");
+		await pause();
+		assert.deepEqual([await isOpen(), await box()], [true, fitted], "canceled");
+		await press("Escape");
+
+		// The page was zoomed before: two fingers zoom it, not the picture, until it is back.
+		const pageScale = () => page.evaluate(() => visualViewport.scale);
+		await finger.send("Emulation.setPageScaleFactor", { pageScaleFactor: 2 });
+		await page.waitForFunction(() => visualViewport.scale === 2);
+		await open("#transcript .thumbs button");
+		const width = () => page.evaluate(() => document.querySelector(".viewer img").getBoundingClientRect().width);
+		await touch("touchStart", [50, 400], [350, 400]);
+		for (const d of [30, 60, 90, 120, 130]) await touch("touchMove", [50 + d, 400], [350 - d, 400]);
+		await touch("touchEnd");
+		await page.waitForFunction(() => visualViewport.scale < 1.01);
+		assert.deepEqual([await pageScale(), await width()], [1, fitted.width]);
+		await touch("touchStart", [100, middle], [160, middle]);
+		await touch("touchMove", [70, middle], [190, middle]);
+		await touch("touchEnd");
+		await settled(page);
+		assert.ok((await width()) > fitted.width * 1.9, "now the picture");
+		assert.equal(await pageScale(), 1);
+		await press("Escape");
+
+		// Several images: sideways for the next one, fitted again. Arrows pan only what is zoomed.
+		await page.evaluate(async () => {
+			const files = new DataTransfer();
+			for (const name of ["one.png", "two.png"]) {
+				const canvas = Object.assign(document.createElement("canvas"), { width: 600, height: 400 });
+				canvas.getContext("2d").fillRect(0, 0, 300, 400);
+				files.items.add(new File([await new Promise((done) => canvas.toBlob(done))], name, { type: "image/png" }));
+			}
+			const input = document.querySelector("#fileInput");
+			input.files = files.files;
+			input.dispatchEvent(new Event("change", { bubbles: true }));
+		});
+		await page.waitForFunction(() => document.querySelectorAll("#attachments .att img").length === 2);
+		await page.evaluate(() => document.querySelector("#sendBtn").click());
+		await page.waitForSelector('[aria-label="Open image 1 of 2"]');
+		await open('[aria-label="Open image 1 of 2"]');
+		const shown = () => page.evaluate(() => document.querySelector(".viewer").ariaLabel);
+		await swipe([300, 400], [-150, 10]);
+		assert.equal(await shown(), "Image 2 of 2");
+		await pause();
+		await press("+");
+		await swipe([300, 400], [-150, 10]);
+		await press("ArrowLeft");
+		assert.equal(await shown(), "Image 2 of 2", "zoomed, it pans");
+		await page.click(".viewer-btn.prev");
+		await page.waitForSelector(".viewer img:not([hidden])");
+		assert.deepEqual([await shown(), await page.evaluate(() => document.querySelector(".viewer").classList.contains("zoomed"))], ["Image 1 of 2", false]);
+		await press("Escape");
+
+		// A diagram does the same.
+		say("diagrams");
+		await page.waitForFunction(() => document.querySelector("#transcript .diagram"));
+		await open("#transcript .diagram");
+		const diagram = await box();
+		await touch("touchStart", [150, 400], [250, 400]);
+		await touch("touchMove", [100, 400], [300, 400]);
+		await touch("touchEnd");
+		await settled(page);
+		assert.ok(Math.abs((await box()).width / diagram.width - 2) < 0.02);
+		assert.deepEqual(await chrome(), before);
+		await press("0");
+		await swipe([200, 400], [0, -150]);
+		assert.equal(await isOpen(), false);
+	},
+
 	/** What you opened stays open, and what you selected stays selected. */
 	async reading({ page, say, open }) {
 		assert.equal(await page.$eval("#t-t2", (d) => d.open), true, "a failed step is open");
