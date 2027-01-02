@@ -2,7 +2,7 @@
 
 **Epic:** [0006 Resume closed sessions](README.md)
 **Owner:** Human
-**Status:** In progress
+**Status:** Done
 **Depends on:** 05
 **Size:** M — one feature, but eleven cases, two computers, VoiceOver and a changed pi installation
 
@@ -87,17 +87,17 @@ The pictures take more than 10 minutes in both themes; add `--theme dark` for a 
 #### 4. Manual test cases
 | # | Covers | Steps | Expected | Result |
 |---|--------|-------|----------|--------|
-| T1 | G1, G2, 02, 05 | On the phone, name a session "Resume me" and tell pi a word to remember. Close it from the phone. Tap Sessions → Resume → "Resume me". Ask for the word | A herdr tab opens in the same folder, named after the session. The phone shows the old messages. pi knows the word, and the model is the same as before | |
-| T2 | G1, 01, 04 | Quit a pi in the terminal with Ctrl+D. Open Resume | The session is at the top, with its time and first prompt | |
-| T3 | G1, 04 | Search for a word of a first prompt, then for a folder | Only matching sessions show. The list is usable with the keyboard open | |
-| T4 | G3, 01, 02 | Open Resume on the phone. In a terminal, run `pi --resume` and open one of the sessions | It leaves the list on the phone. Nothing is started twice | |
-| T5 | G4, 02, 05 | Close a session in a throwaway folder, and rename the folder. Open Resume | The session says that its folder is gone, and can't be tapped | |
-| T6 | G4, 03, 05 | Make a folder with `.pi/extensions/` and an extension file in it. Start pi there, trust it for this session only, send a message, close it. Resume it | The phone asks about trust, and starts nothing before you answer. Back returns to the list. Trust once starts pi | |
-| T7 | 01 | Close sessions until one pi is left, then choose Start a new session there. Open Resume | The old session is in the list, and can be resumed | |
-| T8 | Regression 03 | Start a New session in a known folder, and in one that needs trust | Works as before, with the default model of the phone | |
-| T9 | 04 | With a second computer, change the computer in Resume | Each shows its own sessions. Without an updated Pilark, it says what to update | |
-| T10 | 04, 05 | Tap a session, and lock the phone at once. Unlock it after 10 seconds | The phone shows the resumed session. Only one pi runs for it | |
-| T11 | 04 | Turn on VoiceOver and go through the list | Each row says name, time, first prompt and folder | |
+| T1 | G1, G2, 02, 05 | On the phone, name a session "Resume me" and tell pi a word to remember. Close it from the phone. Tap Sessions → Resume → "Resume me". Ask for the word | A herdr tab opens in the same folder, named after the session. The phone shows the old messages. pi knows the word, and the model is the same as before | Pass |
+| T2 | G1, 01, 04 | Quit a pi in the terminal with Ctrl+D. Open Resume | The session is at the top, with its time and first prompt | Pass |
+| T3 | G1, 04 | Search for a word of a first prompt, then for a folder | Only matching sessions show. The list is usable with the keyboard open | Pass |
+| T4 | G3, 01, 02 | Open Resume on the phone. In a terminal, run `pi --resume` and open one of the sessions | It leaves the list on the phone. Nothing is started twice | Pass |
+| T5 | G4, 02, 05 | Close a session in a throwaway folder, and rename the folder. Open Resume | The session says that its folder is gone, and can't be tapped | Pass |
+| T6 | G4, 03, 05 | Make a folder with `.pi/extensions/` and an extension file in it. Start pi there, trust it for this session only, send a message, close it. Resume it | The phone asks about trust, and starts nothing before you answer. Back returns to the list. Trust once starts pi | Pass, on the second try: the first session had no message, and pi writes no file for those |
+| T7 | 01 | Close sessions until one pi is left, then choose Start a new session there. Open Resume | The old session is in the list, and can be resumed | Skipped |
+| T8 | Regression 03 | Start a New session in a known folder, and in one that needs trust | Works as before, with the default model of the phone | Pass |
+| T9 | 04 | With a second computer, change the computer in Resume | Each shows its own sessions. Without an updated Pilark, it says what to update | Skipped |
+| T10 | 04, 05 | Tap a session, and lock the phone at once. Unlock it after 10 seconds | The phone shows the resumed session. Only one pi runs for it | Pass |
+| T11 | 04 | Turn on VoiceOver and go through the list | Each row says name, time, first prompt and folder | Skipped |
 
 #### 5. Outcome
 - **Pass:** merge the pull request, and set this story and the epic's Status to Done. The release is merging "Version Packages". Once it is published, go back to the published version (below), and restart every pi.
@@ -120,13 +120,14 @@ If your source names a version, use the new one after the release. Then quit eve
 - **A session you have open shows as closed** → its pi isn't shared. Run `/remote` in it.
 
 ## Findings
-- (filled in by the user during review and testing)
+- No problems found. Tested on 2027-01-02 on 96ffba9 with a Mac and an iPhone.
+- T7 (Start a new session in the last pi), T9 (a second computer) and T11 (VoiceOver) were skipped on the owner's decision.
 
 ## Acceptance criteria
-- [ ] Code changes of all stories reviewed; no open concerns (or concerns recorded as findings).
-- [ ] Automated checks pass.
-- [ ] Every manual test case passes. Together with the automated checks they cover every epic goal (G5 by the review of 01 and the tests of 02) and every story's acceptance criteria.
-- [ ] User signs off; epic Status set to Done.
+- [x] Code changes of all stories reviewed; no open concerns (or concerns recorded as findings).
+- [x] Automated checks pass. (On 96ffba9, by CI: type checks, 471 tests, 75 browser scenarios, 7 service worker scenarios. By Claude: the pictures of `app` and `machines` in both themes at 390 and 320 px.)
+- [ ] Every manual test case passes. Together with the automated checks they cover every epic goal (G5 by the review of 01 and the tests of 02) and every story's acceptance criteria. Not fully met: 8 of 11 pass, and T7, T9 and T11 were skipped.
+- [x] User signs off; epic Status set to Done.
 
 ## Out of scope
 - Fixing problems found here — they become new stories.

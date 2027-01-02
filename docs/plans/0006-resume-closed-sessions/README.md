@@ -1,6 +1,6 @@
 # Epic 0006: Resume closed sessions
 
-**Status:** In progress
+**Status:** Done
 **Created:** 2027-01-01
 
 ## Summary
@@ -72,7 +72,7 @@ phone ◀─ info with the session's ID ─ the resumed pi
 | 03 | [Shared trust question](03-shared-trust-question.md) | Claude | S | – | Done |
 | 04 | [Browse closed sessions on the phone](04-browse-closed-sessions.md) | Claude | M | 02 | Done |
 | 05 | [Resume from the phone](05-resume-from-phone.md) | Claude | M | 03, 04 | Done |
-| 06 | [Final review and test](06-final-review-and-test.md) | Human | M | 05 | In progress |
+| 06 | [Final review and test](06-final-review-and-test.md) | Human | M | 05 | Done |
 
 **Size overview:** 1×S, 5×M. Claude: 1×S, 4×M. Human: 1×M. No L stories. Largest risks: story 02, because a wrong check can open a session twice or start an empty one, and story 05, because the list and the computer can change while you wait.
 
