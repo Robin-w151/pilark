@@ -1626,6 +1626,14 @@ async function session(theme, width, flow) {
 				await page.evaluate(() => document.querySelectorAll("#transcript .diagram")[1].click());
 				await page.waitForSelector(".viewer img:not([hidden])");
 				await shot("21c-diagram-viewer");
+				// Zoomed: the picture goes under the buttons, which keep their place. Then a tap hides them.
+				for (let i = 0; i < 3; i++) await page.keyboard.press("+");
+				await new Promise((r) => setTimeout(r, 300));
+				await shot("21d-diagram-zoomed");
+				await page.touchscreen.tap(195, 500);
+				await new Promise((r) => setTimeout(r, 300));
+				await shot("21e-diagram-bare");
+				await page.keyboard.press("Tab");
 				await page.evaluate(() => document.querySelector(".viewer-btn.close").click()); // not `tap`, which takes what is `fixed` for hidden
 			});
 		}

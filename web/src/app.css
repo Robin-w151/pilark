@@ -311,16 +311,18 @@ main#scroller { flex: 1; overflow-y: auto; overscroll-behavior: contain; -webkit
 .thumbs.one .thumb img { width: auto; height: auto; max-width: min(240px, (100vw - var(--pane)) * .6); max-height: 280px; }
 .thumb.missing { cursor: pointer; opacity: .6; }
 
-.viewer { position: fixed; inset: 0; z-index: 80; background: color-mix(in srgb, var(--d-bg) calc(100% - var(--pull, 0) * 60%), transparent); color: var(--d-text); overflow: hidden; overscroll-behavior: contain; animation: fade .2s var(--ease); }
-.viewer-stage { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: calc(64px + var(--safe-t)) 12px calc(24px + var(--safe-b)); }
-.viewer-stage img { max-width: 100%; max-height: 100%; object-fit: contain; cursor: zoom-in; border-radius: var(--r-s); transition: transform .22s var(--ease); touch-action: pinch-zoom; }
-.viewer-stage img.dragging { transition: none; }
+.viewer { position: fixed; inset: 0; z-index: 80; background: color-mix(in srgb, var(--d-bg) calc(100% - var(--pull, 0) * 60%), transparent); color: var(--d-text); overflow: hidden; overscroll-behavior: contain; touch-action: none; user-select: none; -webkit-user-select: none; outline: none; animation: fade .2s var(--ease); }
+/* The room the buttons leave. Zoomed, the picture goes beyond it, but its edges never further in. */
+.viewer-stage { position: absolute; inset: calc(64px + var(--safe-t)) 12px calc(24px + var(--safe-b)); display: flex; align-items: center; justify-content: center; }
+.viewer-stage img { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: var(--r-s); }
+.viewer-stage img.gliding { transition: transform .22s var(--ease); }
+.viewer.zoomed { cursor: grab; }
+.viewer.zoomed:active { cursor: grabbing; }
 .viewer-count { position: fixed; top: calc(12px + var(--safe-t)); left: 16px; height: 44px; display: flex; align-items: center; font-size: 15px; font-weight: 600; color: var(--d-text-2); font-variant-numeric: tabular-nums; }
-.viewer.zoomed { overflow: auto; }
-.viewer.zoomed .viewer-stage { position: static; display: block; width: max-content; min-width: 100%; padding: calc(64px + var(--safe-t)) 0 calc(24px + var(--safe-b)); }
-.viewer.zoomed .viewer-stage img { max-width: none; max-height: none; cursor: zoom-out; border-radius: 0; }
 .viewer-note { margin: 0; color: var(--d-text-2); font-size: 15px; }
 .viewer-btn { position: fixed; width: 44px; height: 44px; border-radius: 50%; background: var(--d-panel-2); color: var(--d-text); display: inline-flex; align-items: center; justify-content: center; box-shadow: var(--shadow-1); }
+.viewer-btn, .viewer-count { transition: opacity .2s var(--ease); }
+.viewer.bare :is(.viewer-btn, .viewer-count) { opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .2s var(--ease), visibility 0s .2s; }
 .viewer-btn .i { width: 20px; height: 20px; stroke-width: 2.2; }
 .viewer-btn.close { top: calc(12px + var(--safe-t)); right: 12px; }
 .viewer-btn.copy { top: calc(12px + var(--safe-t)); right: 68px; }
@@ -329,7 +331,7 @@ body:has(.viewer) .toasts { z-index: 90; }
 .viewer-btn.prev { left: calc(50% - 56px); }
 .viewer-btn.prev .i { transform: scaleX(-1); }
 .viewer-btn.next { left: calc(50% + 12px); }
-.viewer:has(.prev) .viewer-stage { padding-bottom: calc(80px + var(--safe-b)); }
+.viewer:has(.prev) .viewer-stage { bottom: calc(80px + var(--safe-b)); }
 .msg.assistant { line-height: 1.55; }
 /* Not `* + *`: that styles the whole transcript again whenever older messages come before it. */
 .msg.assistant > :where(:not(:first-child)) { margin-top: 10px; }
