@@ -316,6 +316,8 @@ main#scroller { flex: 1; overflow-y: auto; overscroll-behavior: contain; -webkit
 .viewer-stage { position: absolute; inset: calc(64px + var(--safe-t)) 12px calc(24px + var(--safe-b)); display: flex; align-items: center; justify-content: center; }
 .viewer-stage img { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: var(--r-s); }
 .viewer-stage img.gliding { transition: transform .22s var(--ease); }
+/* Two fingers zoom the page back out. */
+.viewer.page-zoomed { touch-action: auto; overscroll-behavior: auto; }
 .viewer.zoomed { cursor: grab; }
 .viewer.zoomed:active { cursor: grabbing; }
 .viewer-count { position: fixed; top: calc(12px + var(--safe-t)); left: 16px; height: 44px; display: flex; align-items: center; font-size: 15px; font-weight: 600; color: var(--d-text-2); font-variant-numeric: tabular-nums; }

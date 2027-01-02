@@ -11,7 +11,7 @@
 	import Icon from "../../shared/icon/Icon.svelte";
 	import { getToastsStore } from "../../shared/toasts/toasts.svelte.ts";
 	import { getImagesStore, type Viewing } from "./images.svelte.ts";
-	import { closeUp, FITTED, follow, type Frame, gripOf, panBy, type Place, type Point, within, zoomBy } from "./zoom.ts";
+	import { closeUp, FITTED, follow, type Frame, gripOf, panBy, type Place, type Point, resized, zoomBy } from "./zoom.ts";
 
 	/** A finger that moves less is a tap. */
 	const SLOP = 8;
@@ -38,6 +38,8 @@
 	let note = $state("");
 	let place = $state.raw<Place>(FITTED);
 	const zoomed = $derived(place.scale > 1);
+	/** The page was zoomed already, so the buttons may be off the screen: fingers and the wheel are the browser's until it isn't. */
+	let pageZoomed = $state(isPageZoomed());
 	/** The picture moves there by itself, not with a finger or the wheel. */
 	let gliding = $state(false);
 	/** A tap hid the buttons. */
@@ -50,6 +52,8 @@
 		return { x: sideways && count > 1 ? swipe.x : 0, y: sideways ? 0 : swipe.y };
 	});
 
+	/** How wide the fitted picture was when `place` was set. */
+	let fittedWidth = 0;
 	/** The fingers on the screen, or the mouse while its button is down. */
 	const fingers = new Map<number, Point>();
 	let started: Point = { x: 0, y: 0 };
@@ -64,18 +68,26 @@
 		// Safari's own pinch, which would zoom the page. On a trackpad nothing else tells of it.
 		let scale = 1;
 		const gesture = (e: Event) => {
+			if (pageZoomed) return;
 			e.preventDefault();
 			const now = (e as Event & { scale: number }).scale;
 			if (e.type === "gesturechange" && !fingers.size) zoom(now / scale, from(e as MouseEvent), false);
 			scale = now;
 		};
+		const onpagezoom = () => (pageZoomed = isPageZoomed());
+		visualViewport?.addEventListener("resize", onpagezoom);
 		const gestures = ["gesturestart", "gesturechange", "gestureend"];
 		for (const type of gestures) viewer.addEventListener(type, gesture, { passive: false });
 		return () => {
 			offTheme?.();
+			visualViewport?.removeEventListener("resize", onpagezoom);
 			for (const type of gestures) viewer.removeEventListener(type, gesture);
 		};
 	});
+
+	function isPageZoomed() {
+		return (visualViewport?.scale ?? 1) > 1.01;
+	}
 
 	/** In the theme of now; the old drawing shows until then. */
 	async function redraw(code: string) {
@@ -112,6 +124,7 @@
 		if (!src) return;
 		gliding = glide;
 		place = to;
+		fittedWidth = picture.offsetWidth;
 	}
 	const zoom = (factor: number, at: Point, glide = true) => move(zoomBy(place, factor, at, frame()), glide);
 	const pan = (x: number, y: number, glide = true) => move(panBy(place, x, y, frame()), glide);
@@ -140,6 +153,7 @@
 	}
 
 	function onwheel(e: WheelEvent) {
+		if (pageZoomed) return;
 		e.preventDefault(); // with Ctrl, or a pinch on a trackpad, it would zoom the page
 		const unit = e.deltaMode === WheelEvent.DOM_DELTA_LINE ? 16 : 1;
 		if (e.ctrlKey) zoom(Math.exp(-Math.max(-25, Math.min(25, e.deltaY * unit)) / 100), from(e), false);
@@ -147,7 +161,8 @@
 	}
 
 	function onpointerdown(e: PointerEvent) {
-		if (e.button || (e.target as Element).closest("button")) return;
+		// Ctrl and a click open the menu on a Mac.
+		if (pageZoomed || e.button || (e.ctrlKey && e.pointerType === "mouse") || (e.target as Element).closest("button")) return;
 		if (!fingers.size) {
 			started = from(e);
 			moved = false;
@@ -162,6 +177,7 @@
 	}
 	function onpointermove(e: PointerEvent) {
 		if (!fingers.has(e.pointerId)) return;
+		if (e.pointerType === "mouse" && !e.buttons) return onpointercancel(e); // nobody told that the button was let go
 		const now = from(e);
 		const off = { x: now.x - started.x, y: now.y - started.y };
 		if (!moved && Math.hypot(off.x, off.y) <= SLOP) return;
@@ -211,12 +227,12 @@
 </script>
 
 <svelte:document {onkeydown} />
-<svelte:window onresize={() => move(within(place, frame()), false)} />
+<svelte:window onresize={() => move(resized(place, fittedWidth, frame()), false)} />
 
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_interactive_supports_focus (the keyboard has keys for all of it) -->
 <div
 	bind:this={viewer}
-	class={["viewer", { zoomed, bare }]}
+	class={["viewer", { zoomed, bare, "page-zoomed": pageZoomed }]}
 	role="dialog"
 	aria-modal="true"
 	tabindex="-1"

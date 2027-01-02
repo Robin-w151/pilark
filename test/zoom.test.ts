@@ -2,7 +2,7 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { closeUp, FITTED, follow, type Frame, gripOf, panBy, type Place, type Point, within, zoomBy } from "../web/src/lib/transcript/images/zoom.ts";
+import { closeUp, FITTED, follow, type Frame, gripOf, panBy, type Place, type Point, resized, within, zoomBy } from "../web/src/lib/transcript/images/zoom.ts";
 
 /** A wide picture of 1200 × 600 on a phone. */
 const wide: Frame = { fitted: { width: 360, height: 180 }, natural: { width: 1200, height: 600 }, room: { width: 360, height: 700 } };
@@ -44,4 +44,12 @@ test("two fingers zoom and pan at once, one only pans", () => {
 	const place = follow(FITTED, before, after, { ...wide, room: { width: 360, height: 180 } });
 	assert.deepEqual(place, { scale: 3, x: 10, y: 10 });
 	assert.deepEqual(follow(place, gripOf([{ x: 0, y: 0 }]), gripOf([{ x: 30, y: -5 }]), { ...wide, room: { width: 360, height: 180 } }), { scale: 3, x: 40, y: 5 });
+});
+
+test("when the fitted picture gets another size, the same part stays in the middle", () => {
+	const turned: Frame = { fitted: { width: 540, height: 270 }, natural: { width: 1200, height: 600 }, room: { width: 800, height: 270 } };
+	const place = { scale: 5, x: 200, y: -60 };
+	const now = resized(place, 360, turned);
+	assert.deepEqual(now, { scale: 5, x: 300, y: -90 });
+	assert.deepEqual(resized(place, 0, wide), place);
 });

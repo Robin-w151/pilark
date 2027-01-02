@@ -54,6 +54,12 @@ export function zoomBy(place: Place, factor: number, at: Point, frame: Frame): P
 
 export const panBy = (place: Place, x: number, y: number, frame: Frame): Place => within({ ...place, x: place.x + x, y: place.y + y }, frame);
 
+/** The fitted picture was `width` wide and has another size now, as the window has: what you looked at stays in the middle. */
+export function resized(place: Place, width: number, frame: Frame): Place {
+	const by = width ? frame.fitted.width / width : 1;
+	return within({ ...place, x: place.x * by, y: place.y * by }, frame);
+}
+
 export function gripOf(fingers: readonly Point[]): Grip {
 	const [a, b] = fingers;
 	return b ? { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, spread: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)) } : { x: a.x, y: a.y, spread: 1 };
